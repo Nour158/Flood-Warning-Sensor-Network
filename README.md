@@ -1,149 +1,187 @@
 <div align="center">
 
-# 🌊 Flood-Warning Sensor Network
+# Flood-Warning Sensor Network
 
-**Multi-objective swarm optimization for safer monitoring-hub placement**
+**Reproducible multi-objective swarm optimization for six flood-warning monitoring hubs**
 
-![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white) ![Team](https://img.shields.io/badge/Team-S1--08-087E8B) ![Seed](https://img.shields.io/badge/Seed-2608-087E8B) ![Status](https://img.shields.io/badge/Status-In%20development-orange)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Team](https://img.shields.io/badge/Team-S1--08-087E8B) ![Seed](https://img.shields.io/badge/Data%20seed-2608-087E8B) ![Status](https://img.shields.io/badge/Experiments-15%20runs-success)
 
 AASTMT · College of Artificial Intelligence · Swarm Intelligence · Fall 2026–2027
 
 </div>
 
-## Overview
+## 1. Project overview
 
-This CPU-only simulation positions six flood-warning monitoring hubs to serve changing observation demand while minimizing simulated flood exposure and deployment effort. We compare Random Search, MOPSO and MOGWO using feasible Pareto archives rather than a weighted objective score.
+This project studies the placement of **six flood-warning monitoring hubs** in a normalized two-dimensional simulation. A layout must serve spatial observation demand that changes over 24 hours, avoid simulated flood-exposure hotspots and exclusion zones, and limit deployment effort from a central depot.
 
-| Monitoring hubs | Observation points | Hours | Risk raster |
-|:---:|:---:|:---:|:---:|
-| **6** | **30** | **24** | **40 × 40** |
+The project combines three data modalities:
 
-## Dataset preview
+- **Spatial demand:** 30 observation-node coordinates.
+- **Temporal demand:** a 24-hour demand matrix for the 30 nodes.
+- **Spatial risk:** a 40 × 40 flood-exposure raster.
 
-![Flood risk map](docs/assets/flood-risk-map.png)
+All data are synthetic and generated deterministically with team seed **2608**. Values are normalized simulation units; this is an academic simulation, not an operational flood forecast or a validated real-world deployment plan.
 
-*Actual synthetic environment generated with team seed 2608. Dashed red circles are exclusion zones; no optimized hub locations are shown yet.*
+## 2. Problem formulation
 
-![Hourly monitoring demand](docs/assets/hourly-demand.png)
+A candidate layout is a 12-dimensional vector containing six `(x, y)` hub positions:
 
-*Demand varies across observation points and hours. All quantities are normalized simulation units, not real flood measurements.*
+\[
+\mathbf{x}=(x_1,y_1,\ldots,x_6,y_6)\in[0,1]^{12}.
+\]
 
-## Objectives and constraints
+All three objectives are minimized:
 
-| Objective (minimize) | Meaning |
-|---|---|
-| f₁ — Worst-hour unmet demand | Protect the hardest hour; Gaussian coverage with σ = 0.12 |
-| f₂ — Mean exposure risk | Bilinear interpolation of the flood-risk raster |
-| f₃ — Deployment effort | Sum of distances to base divided by 6√2 |
+| Objective | Meaning | Interpretation |
+|---|---|---|
+| `f1` | Worst-hour unmet demand | Maximum normalized unmet-demand fraction over the 24 hours. |
+| `f2` | Mean exposure risk | Mean risk at the six hub positions, using bilinear interpolation on the risk raster. |
+| `f3` | Deployment effort | Sum of hub-to-depot distances normalized by `6√2`. |
 
-Each candidate is a 12-dimensional vector representing six (x,y) positions. Coordinates are clipped to [0,1]. Minimum hub separation is 0.08; minimum distance from each forbidden center is 0.09. Forbidden centers are (0.25,0.75) and (0.75,0.25). Base is (0.5,0.5). Feasibility tolerance is 10⁻⁹. Feasible candidates outrank infeasible candidates; only feasible non-dominated solutions enter the archive.
+The coverage strength of node `j` is based on its distance to the nearest hub, using the specified Gaussian coverage scale `σ = 0.12`.
 
-## System workflow
+### Feasibility constraints
 
-```mermaid
-flowchart TD
-    A[Seed 2608: Generate data] --> B[Objectives and constraints]
-    B --> C[Random Search]
-    B --> D[MOPSO]
-    B --> E[MOGWO]
-    C --> F[Feasible Pareto archives]
-    D --> F
-    E --> F
-    F --> G[Compare metrics across five seeds]
-    F --> H[Select layout under risk cap]
-    H --> I[Demand stress test]
-    G --> J[Report and figures]
-    I --> J
-```
+- Hub coordinates are clipped to `[0, 1]`.
+- Every pair of hubs must be at least `0.08` apart.
+- Every hub must be at least `0.09` from either forbidden-zone center: `(0.25, 0.75)` and `(0.75, 0.25)`.
+- A layout is feasible when total constraint violation is at most `1e-9`.
+- Only feasible, non-dominated and non-duplicate objective vectors are retained in the external Pareto archive.
 
-## Team responsibilities
+## 3. Algorithms and experimental protocol
 
-| Member | Role | Ownership | Branch |
-|---|---|---|---|
-| Nour | R1 | Data, visualizations, objectives, landscape slice, MOPSO | `nour-r1` |
-| Hana | R2 | Constraints, dominance, crowding distance, archive, MOGWO | `hana-r2` |
-| Youssef | R3 | Random Search, Rastrigin, experiments, metrics, decision and stress analysis | `youssef-r3` |
+The project compares three methods:
 
-Every member must understand the full project and prepare for the individual explanation, live modification and contribution discussion.
+1. **Random Search:** uniformly samples candidate layouts as the baseline.
+2. **MOPSO:** 30 particles, 99 updates, inertia `w = 0.7`, cognitive/social coefficients `c1 = c2 = 1.5`, and velocity clipping to `[-0.2, 0.2]`.
+3. **MOGWO:** 30 wolves, 99 updates, three archive leaders and a linearly decreasing exploration coefficient from 2 to 0.
 
-## Experimental protocol
+Each method receives **3,000 objective evaluations per run**. The five run seeds are `0, 1, 2, 3, 4`, giving 15 application runs and 45,000 total candidate evaluations. MOPSO and MOGWO receive identical initial positions within each seed. The external archive capacity is 100.
 
-| Setting | Value |
-|---|---|
-| Population | 30 |
-| Swarm updates | 99 |
-| Evaluations per run | 3,000 including initialization |
-| Run seeds | 0, 1, 2, 3, 4 |
-| Total application evaluations | 45,000 |
-| Archive capacity | 100 |
-| Hypervolume reference | [1.1, 1.1, 1.1] |
-| MOPSO | w=0.7, c₁=c₂=1.5, velocity clipped to ±0.2 |
-| MOGWO | a decreases linearly from 2 to 0 |
+Final hypervolume (HV) uses reference point `[1.1, 1.1, 1.1]` and the final capped archive. The convergence plot uses cumulative feasible non-dominated history at evaluation checkpoints 300, 600, …, 3,000. Results are summarized using the median and interquartile range (IQR) across the five seeds.
 
-Use identical initial swarm positions for MOPSO and MOGWO within each seed. Count infeasible evaluations. Separately run the 2-D Rastrigin PSO sanity check with 30 particles and 1,500 evaluations. Report final archive size, HV, feasible fraction and runtime using medians and IQRs. Plot median best-so-far HV at checkpoints 300, 600, …, 3000 using cumulative feasible non-dominated history; final HV uses capped archives.
+The Rastrigin sanity check is a separate single-objective PSO run on `[-5.12, 5.12]^2`, with 30 particles and 1,500 evaluations including initialization. Its known global minimum is 0 at `(0, 0)`; reaching exactly zero is not required.
 
-### Decision and stress test
-
-Select a feasible archived layout with f₂ ≤ 0.35 and minimum f₁; break ties using f₃. If none qualifies, report this and choose minimum f₂; an empty feasible archive means no feasible decision. Multiply `D[8:12, 0:10]` by 1.5 and re-evaluate the original archive without rerunning optimization. Explain how exclusion zones affect otherwise attractive monitoring locations.
-
-## Repository structure
+## 4. Repository contents
 
 ```text
 Flood-Warning-Sensor-Network/
 ├── src/
-│   ├── data_generator.py
-│   ├── visualization.py
-│   ├── objectives.py
-│   ├── mopso.py
-│   ├── utils.py
-│   ├── mogwo.py
-│   ├── random_search.py
-│   ├── rastrigin.py
-│   ├── experiments.py
-│   └── decision_analysis.py
-├── docs/                 # Team prompts and README visuals
-├── figures/              # Final experiment figures
-├── results/              # Experiment outputs
-├── tests/
-├── instance.npz
+│   ├── data_generator.py       # deterministic seed-2608 data generator
+│   ├── landscape.py            # 2-D objective-landscape slices
+│   ├── mogwo.py                # MOGWO implementation
+│   ├── mopso.py                # MOPSO implementation
+│   ├── objectives.py           # three objective functions
+│   ├── rastrigin.py            # Rastrigin function and PSO sanity check
+│   ├── utils.py                # constraints, Pareto archive and leader selection
+│   └── visualization.py        # dataset visualizations
+├── tests/                      # shared regression and objective tests
+├── docs/                       # integration notes and contribution records
+│   └── assets/                 # README preview images
+├── figures/                    # generated figures
+├── results/                    # exported CSV and NPZ results
+├── instance.npz                # generated dataset and team seed
+├── R3_Complete_Experiments_and_Decision_Analysis.ipynb
 ├── requirements.txt
-└── README.md
+├── README.md
+└── Technical_Report.pdf
 ```
 
-## Getting started (Windows / VS Code)
+The R3 Random Search baseline, experiment orchestration, hypervolume analysis, convergence calculations, Pareto projections, risk-cap selection and demand-stress analysis are implemented in the **R3 notebook**. They are not separate `experiments.py`, `random_search.py` or `decision_analysis.py` modules in this repository.
 
-Open the repository folder in VS Code and run in PowerShell:
+## 5. Setup and run instructions (Windows / PowerShell)
+
+Use Python **3.12.x**. From the repository root:
 
 ```powershell
-py -m venv .venv
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Run the regression tests:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -v
+```
+
+Expected test result for the submitted version: **29 passed**.
+
+### Run the R3 experiment notebook
+
+1. Open `R3_Complete_Experiments_and_Decision_Analysis.ipynb` in VS Code.
+2. Select the `.venv` Python 3.12 interpreter as the notebook kernel.
+3. Run the notebook from top to bottom using **Run All**.
+4. Save the notebook after execution so its real cell outputs remain embedded in the `.ipynb` file.
+
+The notebook expects the repository root as its working project and uses the existing `instance.npz` and Rastrigin outputs. If the dataset is missing, regenerate it with:
+
+```powershell
 .\.venv\Scripts\python.exe -m src.data_generator
 ```
 
-The current runnable command generates `instance.npz`. The optimizer and experiment modules are starter placeholders; a full experiment command will be documented after integration.
+If the Rastrigin surface/history outputs are missing, generate them once with:
 
-### Collaboration
+```powershell
+.\.venv\Scripts\python.exe .\src\rastrigin.py
+```
 
-Clone the shared private repository using its actual GitHub URL. Create your assigned branch with `git switch -c nour-r1` (replace the branch name for your role). Commit your changes, push with `git push -u origin nour-r1` and open a pull request into `main`. Coordinate the shared evaluator and archive interfaces before implementation.
+Running the full notebook regenerates the R3 CSV/NPZ outputs and R3 figures. Do not change the official team seed, constraints, run seeds or evaluation budgets for the main comparison.
 
-## Progress and submission checklist
+## 6. Generated outputs
 
-- [x] Generate seed-2608 dataset
-- [x] README dataset previews
-- [ ] Objective functions, constraints and landscape slice
-- [ ] Shared Pareto archive and leader selection
-- [ ] MOPSO, MOGWO and Random Search
-- [ ] Rastrigin sanity check and surface
-- [ ] Fifteen application runs and run-level CSV
-- [ ] Convergence and three pairwise Pareto projections
-- [ ] Selected hub layout, feasibility checks and stress analysis
-- [ ] Reproducible notebook or scripts and final run instructions
-- [ ] Report (maximum 5 pages)
-- [ ] Individual contribution summaries (maximum 150 words each)
+### Results
 
-## Course references
+| File | Contents |
+|---|---|
+| `results/r3_run_level.csv` | One row per method and seed, with metrics and serialized archive data. |
+| `results/r3_summary_median_iqr.csv` | Median, Q1, Q3 and IQR for each method/metric. |
+| `results/r3_convergence_hv.csv` | 150 per-seed cumulative-HV checkpoints. |
+| `results/r3_decision_stress.csv` | Original and +50% demand-stress decisions for all 15 runs. |
+| `results/r3_representative_decisions.csv` | Original/stressed decisions for each method's median-HV representative run. |
+| `results/r3_archives.npz` | Final positions and objective arrays for all 15 runs. |
+| `results/rastrigin_pso_history.csv` | Rastrigin PSO best-so-far history. |
 
-- Swarm Intelligence Final Project Team Assignments (instructor workbook)
-- Swarm Intelligence Project Support — Section Focused (instructor PDF)
+### Figures
 
-*Academic simulation only. No operational flood-warning capability is claimed.*
+- `figures/flood_risk_map.png`
+- `figures/hourly_demand.png`
+- `figures/total_hourly_demand.png`
+- `figures/objective_landscape.png`
+- `figures/rastrigin_surface.png`
+- `figures/r3_rastrigin_review.png`
+- `figures/r3_hypervolume_convergence.png`
+- `figures/r3_pairwise_pareto_projections.png`
+- `figures/r3_selected_hub_layouts.png`
+
+## 7. Observed experiment summary
+
+The submitted five-seed results report the following medians (IQRs):
+
+| Method | Final HV | Archive size | Feasible fraction | Runtime (s) |
+|---|---:|---:|---:|---:|
+| Random Search | 0.589046 (0.013606) | 38 (15) | 0.543667 (0.007333) | 1.138131 (0.305316) |
+| MOPSO | **0.629948 (0.018090)** | 69 (2) | 0.423667 (0.025333) | 1.373488 (0.348360) |
+| MOGWO | 0.624952 (0.004135) | 79 (17) | 0.488667 (0.050333) | 1.203413 (0.246311) |
+
+MOPSO has the highest median HV in these five runs; MOGWO has the largest median archive and the smallest HV IQR; Random Search has the highest median feasible-evaluation fraction and the lowest median runtime. These are descriptive results for this simulation and seed set, not proof that one method is universally best.
+
+The operating-point rule uses the official risk cap `f2 ≤ 0.35`, then minimizes `f1` and breaks ties using `f3`. The demand-stress test multiplies only `D[8:12, 0:10]` by 1.5 and reevaluates the saved archive without rerunning optimization. The notebook also compares a stricter risk cap of 0.25.
+
+## 8. Team responsibilities
+
+| Role | Member | Main responsibility |
+|---|---|---|
+| R1 | Nour — 231003800 | Data generation, visualizations, objective formulation and MOPSO. |
+| R2 | Hana — 231010389 | MOGWO, feasibility, Pareto dominance, crowding distance and shared archive utilities. |
+| R3 | Youssef Tamer Osman — 231003511 | Random Search, Rastrigin sanity check, experiments, metrics, hypervolume, convergence, Pareto plots, decision and demand-stress analysis. |
+
+Each student must understand the complete project and be able to explain their own contribution and perform a small live modification during the individual discussion.
+
+## 9. Academic and simulation limitations
+
+The environment is synthetic, uses normalized units and does not incorporate real geographic, hydrological or sensor measurements. Runtime depends on the machine and Python environment. Five seeds provide a reproducible comparison but a limited sample; small median differences should not be interpreted as statistical proof of general superiority. The model is intended for the course simulation only.
+
+## 10. Submission files
+
+The package includes this README, the executed R3 notebook, source modules, tests, `instance.npz`, `requirements.txt`, the generated `results/` and `figures/` directories, `Technical_Report.pdf`, and the R1/R3 contribution records under `docs/`. The existing R2 contribution file is retained as an unapproved draft. Hana should review and replace it with her own final contribution statement if the instructor requires a record from every team member.
