@@ -1,5 +1,7 @@
-numpy
-scipy
-matplotlib
-pandas
-pytest
+# Tested project environment (Python 3.12.x)
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+pandas==3.1.2
+pytest==9.2.0
+ipykernel==7.4.0
