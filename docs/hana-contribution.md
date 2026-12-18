@@ -2,15 +2,6 @@
 
 **Team S1–08 | Flood-warning sensor network**
 
-## Draft for Hana to review before submission
+## Individual contribution
 
-My assigned role was to integrate the multi-objective grey wolf optimizer
-(MOGWO) and the shared optimization utilities. My R2 component covers layout
-feasibility, feasibility-first Pareto dominance, crowding distance, archive
-maintenance, and leader selection. It also includes the 30-wolf search and its
-3,000-evaluation budget. For the technical discussion, I can demonstrate how
-changing an exclusion radius alters the total violation for a layout and
-explain how that affects archive eligibility.
-
-*Before submission, add what you personally implemented, modified, or tested.
-Keep the final summary under 150 words and remove this note.*
+I was responsible for submitting the MOGWO and shared optimization utilities for our flood-warning sensor network. I uploaded the six R2 files to the `hana-r2` branch, opened pull request #1, and checked that the files appeared under `src`, `tests`, and `docs`. The R2 code checks minimum hub separation and exclusion-zone distances, applies feasibility-first Pareto dominance, and maintains a diverse archive using crowding distance. It also supplies the shared callbacks used by MOPSO. The MOGWO implementation uses three archive leaders and the team's objective evaluator, with 30 wolves and 3,000 evaluations per run. The accompanying tests cover feasibility, archive behavior, and reproducibility. In my live demonstration, reducing the exclusion radius from 0.09 to 0.04 removes a 0.04 violation for a hub located 0.05 from the zone center.
